@@ -1,0 +1,50 @@
+public with sharing class AgentforcePromptInvoker {
+
+    // Invocable method to fetch a prompt based on caller intent
+    @InvocableMethod(label='Get Agentforce Prompt')
+
+    public static List<PromptResult> getPrompt(List<PromptRequest> requests) {
+        List<PromptResult> results = new List<PromptResult>();
+    
+        for (PromptRequest req : requests) {
+        
+            // Build the request payload
+            HttpRequest httpReq = new HttpRequest();
+            httpReq.setEndpoint('https://api.agentforce.salesforce.com/v2/prompts');
+            httpReq.setMethod('POST');
+            httpReq.setHeader('Authorization', 'Bearer ' + req.accessToken);
+            httpReq.setHeader('Content-Type', 'application/json');
+            httpReq.setBody(JSON.serialize(new Map<String, Object>{
+                'intent' => req.intent,
+                'language' => req.language
+            }));
+            
+            // Send request
+            Http http = new Http();
+            HttpResponse resp = http.send(httpReq);
+            
+            // Parse response
+            if (resp.getStatusCode() == 200) {
+                Map<String, Object> respMap = (Map<String, Object>) JSON.deserializeUntyped(resp.getBody());
+                results.add(new PromptResult(respMap.get('promptText')));
+            } else {
+                results.add(new PromptResult('Default prompt'));
+            }
+        }
+        return results;
+    }
+
+    
+          // Wrapper class for input
+    public class PromptRequest {
+        @InvocableVariable(required=true) public String accessToken;
+        @InvocableVariable(required=true) public String intent;
+        @InvocableVariable(required=true) public String language;
+    }
+
+          // Wrapper class for output
+    public class PromptResult {
+        @InvocableVariable public String promptText;
+        public PromptResult(String txt) { this.promptText = txt; }
+    }
+}
